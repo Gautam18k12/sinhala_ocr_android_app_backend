@@ -1,5 +1,3 @@
-# app/pipeline.py
-
 from app.utils.image_utils import preprocess_image, draw_boxes_on_image
 from app.utils.ocr_utils import (
     detect_text_boxes,
@@ -8,44 +6,39 @@ from app.utils.ocr_utils import (
     compute_confidence_from_ocr_data
 )
 from app.utils.translation_utils import complete_text, translate_with_fallback
+import os
+import ntpath
 
 def run_pipeline(image_path: str):
     try:
         image = preprocess_image(image_path)
-
-        print("[INFO] Running EAST text region detector...")
+        print("[INFO] Trying CRAFT detector...")
         boxes = detect_text_boxes(image)
 
         if boxes:
-            print(f"[DEBUG] EAST found {len(boxes)} boxes.")
+            print(f"[DEBUG] Found {len(boxes)} text boxes")
             extracted_texts = extract_text(image, boxes)
-            ocr_mode = "east"
+            ocr_mode = "detector"
             draw_boxes_on_image(image_path, boxes, extracted_texts)
         else:
-            print("[WARN] EAST found no boxes. Falling back to full image OCR.")
+            print("[WARN] No boxes found — running fallback full-image OCR.")
             extracted_texts = []
-            ocr_mode = "full"
+            ocr_mode = "fallback"
 
         if not extracted_texts or all(t.strip() == "" for t in extracted_texts):
-            print("[INFO] Running full-image OCR fallback...")
+            print("[INFO] Using full image fallback OCR...")
             config = "--psm 6 --oem 3 -l sin -c preserve_interword_spaces=1"
             full_ocr = fallback_ocr_with_config(image, config=config, return_data=True)
-
             avg_conf, high_conf, total_words = compute_confidence_from_ocr_data(full_ocr)
             extracted_texts = [full_ocr["raw_text"]]
-            ocr_mode = "full-fallback"
+            ocr_mode = "fallback"
         else:
             avg_conf = -1
             high_conf = 0
             total_words = sum(len(t.split()) for t in extracted_texts)
 
-        print("[DEBUG] Extracted Text:", extracted_texts)
-
         completed_texts = [complete_text(t) for t in extracted_texts]
-        print("[DEBUG] Completed Text:", completed_texts)
-
         translated_texts = [translate_with_fallback(t) for t in completed_texts]
-        print("[DEBUG] Translated Text:", translated_texts)
 
         return {
             "ocr_mode": ocr_mode,

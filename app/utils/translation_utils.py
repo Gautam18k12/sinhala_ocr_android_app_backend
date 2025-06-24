@@ -1,19 +1,18 @@
 from transformers import pipeline, AutoTokenizer, AutoModelForSeq2SeqLM
 
-# Primary translator: mt5 (fine-tuned)
+# Main: fine-tuned mT5
 primary_translator = pipeline(
     "translation",
     model="thilina/mt5-sinhalese-english",
     tokenizer="thilina/mt5-sinhalese-english"
 )
 
-# Fallback translator: SMaLL-100 (multilingual distilled M2M-100)
+# Fallback: multilingual distilled model
 fallback_tokenizer = AutoTokenizer.from_pretrained("alirezamsh/small100")
 fallback_model = AutoModelForSeq2SeqLM.from_pretrained("alirezamsh/small100")
 
 def complete_text(text):
-    # Placeholder for text completion if needed
-    return text
+    return text.strip()
 
 def translate_with_fallback(text):
     try:

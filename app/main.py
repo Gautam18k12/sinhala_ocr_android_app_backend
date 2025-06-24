@@ -4,10 +4,9 @@ from app.pipeline import run_pipeline
 
 app = FastAPI()
 
-# Root route to confirm API is live
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to the Sinhala Inscription OCR & Translation API."}
+    return {"message": "Sinhala Stone OCR + Translation API is live."}
 
 class ImageRequest(BaseModel):
     image_path: str
@@ -19,5 +18,4 @@ def translate_inscription(req: ImageRequest):
 @app.get("/test-translate")
 def test_translate():
     from app.utils.translation_utils import translate_with_fallback
-    result = translate_with_fallback("මම ගෙදර යමි")
-    return {"translated": result}
+    return {"translated": translate_with_fallback("මම ගෙදර යමි")}
