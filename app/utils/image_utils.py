@@ -5,8 +5,15 @@ import os
 
 def preprocess_image(image_path):
     """
-    Load → Resize if large → Grayscale → CLAHE → Sharpen → Blur → OTSU → Morphology.
-    Saves debug output.
+    Finalized preprocessing based on OCR confidence benchmark.
+    Steps:
+      - Resize (if large)
+      - Grayscale
+      - CLAHE (clipLimit=3.0)
+      - Sharpen
+      - Gaussian Blur (5x5)
+      - Adaptive Threshold
+      - Morphological Closing
     """
     image = Image.open(image_path).convert("RGB")
     image_np = np.array(image)
@@ -17,24 +24,22 @@ def preprocess_image(image_path):
 
     gray = cv2.cvtColor(image_np, cv2.COLOR_RGB2GRAY)
 
-    # CLAHE (adaptive contrast enhancement)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
     enhanced = clahe.apply(gray)
 
-    # Sharpening filter
     sharpened = cv2.filter2D(enhanced, -1, np.array([
         [0, -1, 0],
         [-1, 5, -1],
         [0, -1, 0]
     ]))
 
-    # Blur to remove noise
-    blurred = cv2.GaussianBlur(sharpened, (3, 3), 0)
+    blurred = cv2.GaussianBlur(sharpened, (5, 5), 0)
 
-    # OTSU Thresholding
-    _, binary = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    binary = cv2.adaptiveThreshold(
+        blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY, blockSize=11, C=2
+    )
 
-    # Morphological closing to unify text blobs
     kernel = np.ones((3, 3), np.uint8)
     closed = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
 
@@ -44,9 +49,6 @@ def preprocess_image(image_path):
     return closed
 
 def draw_boxes_on_image(image_path, boxes, texts):
-    """
-    Annotate image with boxes and predicted text.
-    """
     image = cv2.imread(image_path)
     if image is None:
         raise FileNotFoundError(f"Could not read image at {image_path}")
@@ -59,22 +61,3 @@ def draw_boxes_on_image(image_path, boxes, texts):
                     1, cv2.LINE_AA)
 
     cv2.imwrite("debug_output/debug_annotated.png", image)
-
-def fallback_fixed_grid(image, grid_size=(4, 4)):
-    """
-    If no boxes are detected, divide image into fixed grid cells and return boxes.
-    """
-    h, w = image.shape[:2]
-    gh, gw = grid_size
-    boxes = []
-    dh, dw = h // gh, w // gw
-
-    for i in range(gh):
-        for j in range(gw):
-            y1 = i * dh
-            y2 = h if i == gh - 1 else (i + 1) * dh
-            x1 = j * dw
-            x2 = w if j == gw - 1 else (j + 1) * dw
-            boxes.append([x1, y1, x2, y2])
-
-    return boxes

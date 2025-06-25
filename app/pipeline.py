@@ -1,56 +1,65 @@
+import os
+import ntpath
 from app.utils.image_utils import preprocess_image, draw_boxes_on_image
 from app.utils.ocr_utils import (
     detect_text_boxes,
-    extract_text,
-    fallback_ocr_with_config,
-    compute_confidence_from_ocr_data
+    extract_text
 )
 from app.utils.translation_utils import complete_text, translate_with_fallback
-import os
-import ntpath
+
 
 def run_pipeline(image_path: str):
     try:
+        # Step 1: Preprocess
         image = preprocess_image(image_path)
-        print("[INFO] Trying CRAFT detector...")
+        base_name = os.path.splitext(ntpath.basename(image_path))[0]
+        debug_dir = "debug_output"
+        os.makedirs(debug_dir, exist_ok=True)
+
+        # Step 2: Detection
+        print("[INFO] Running CRAFT/EAST detection...")
         boxes = detect_text_boxes(image)
 
         if boxes:
-            print(f"[DEBUG] Found {len(boxes)} text boxes")
+            print(f"[DEBUG] Detected {len(boxes)} text boxes.")
             extracted_texts = extract_text(image, boxes)
             ocr_mode = "detector"
-            draw_boxes_on_image(image_path, boxes, extracted_texts)
-        else:
-            print("[WARN] No boxes found — running fallback full-image OCR.")
-            extracted_texts = []
-            ocr_mode = "fallback"
 
-        if not extracted_texts or all(t.strip() == "" for t in extracted_texts):
-            print("[INFO] Using full image fallback OCR...")
-            config = "--psm 6 --oem 3 -l sin -c preserve_interword_spaces=1"
-            full_ocr = fallback_ocr_with_config(image, config=config, return_data=True)
-            avg_conf, high_conf, total_words = compute_confidence_from_ocr_data(full_ocr)
-            extracted_texts = [full_ocr["raw_text"]]
-            ocr_mode = "fallback"
-        else:
-            avg_conf = -1
-            high_conf = 0
+            # Save annotated image
+            debug_img_path = os.path.join(debug_dir, f"{base_name}__annotated.png")
+            draw_boxes_on_image(image_path, boxes, extracted_texts, output_path=debug_img_path)
+
+            # Postprocess texts
+            completed_texts = [complete_text(t) for t in extracted_texts]
+            translated_texts = [translate_with_fallback(t) for t in completed_texts]
             total_words = sum(len(t.split()) for t in extracted_texts)
 
-        completed_texts = [complete_text(t) for t in extracted_texts]
-        translated_texts = [translate_with_fallback(t) for t in completed_texts]
+            return {
+                "ocr_mode": ocr_mode,
+                "avg_confidence": -1,            # Not available per region
+                "high_conf_words": 0,            # Not available
+                "boxes": boxes,
+                "extracted_text": extracted_texts,
+                "completed_text": completed_texts,
+                "translated_text": translated_texts,
+                "total_words": total_words,
+                "debug_image": debug_img_path
+            }
 
-        return {
-            "ocr_mode": ocr_mode,
-            "avg_confidence": avg_conf,
-            "high_conf_words": high_conf,
-            "boxes": boxes,
-            "extracted_text": extracted_texts,
-            "completed_text": completed_texts,
-            "translated_text": translated_texts,
-            "total_words": total_words,
-            "debug_image": "debug_output/debug_annotated.png" if boxes else None
-        }
+        else:
+            print("[WARN] No text regions detected by CRAFT or EAST.")
+            return {
+                "ocr_mode": "none",
+                "avg_confidence": -1,
+                "high_conf_words": 0,
+                "boxes": [],
+                "extracted_text": [],
+                "completed_text": [],
+                "translated_text": [],
+                "total_words": 0,
+                "debug_image": None,
+                "warning": "No text boxes found. Skipping OCR and translation."
+            }
 
     except Exception as e:
         return {"error": str(e)}
