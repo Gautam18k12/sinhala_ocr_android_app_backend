@@ -1,8 +1,0 @@
-{
-  "min_confidence": 0.1,
-  "min_area": 300,
-  "nms_thresh": 0.1,
-  "ocr_config": "--psm 4  --oem 3 -l sin",
-  "voted_best_count": 4,
-  "total_images": 17
-}

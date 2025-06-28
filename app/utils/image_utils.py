@@ -1,63 +1,82 @@
+import os
 import cv2
 import numpy as np
 from PIL import Image
-import os
+from scipy.ndimage import interpolation as inter
 
-def preprocess_image(image_path):
+
+def correct_skew(image, delta=1, limit=5, angle_thresh=0.5):
     """
-    Finalized preprocessing based on OCR confidence benchmark.
-    Steps:
-      - Resize (if large)
-      - Grayscale
-      - CLAHE (clipLimit=3.0)
-      - Sharpen
-      - Gaussian Blur (5x5)
-      - Adaptive Threshold
-      - Morphological Closing
+    Detect and correct skew if angle exceeds threshold.
     """
-    image = Image.open(image_path).convert("RGB")
-    image_np = np.array(image)
-    h, w = image_np.shape[:2]
+    def determine_score(arr, angle):
+        data = inter.rotate(arr, angle, reshape=False, order=0)
+        histogram = np.sum(data, axis=1)
+        return np.sum((histogram[1:] - histogram[:-1]) ** 2)
 
-    if h > 2000 or w > 2000:
-        image_np = cv2.resize(image_np, (1024, 1024), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
 
-    gray = cv2.cvtColor(image_np, cv2.COLOR_RGB2GRAY)
+    angles = np.arange(-limit, limit + delta, delta)
+    scores = [determine_score(thresh, a) for a in angles]
+    best_angle = angles[np.argmax(scores)]
 
-    clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
+    if abs(best_angle) < angle_thresh:
+        return 0, image  # skip rotation
+
+    (h, w) = image.shape[:2]
+    center = (w // 2, h // 2)
+    M = cv2.getRotationMatrix2D(center, best_angle, 1.0)
+    rotated = cv2.warpAffine(image, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    return best_angle, rotated
+
+
+def preprocess_image(image_path: str) -> np.ndarray:
+    os.makedirs("debug_output", exist_ok=True)
+    img = cv2.imread(image_path)
+    if img is None:
+        raise FileNotFoundError(f"Could not load image: {image_path}")
+
+    if max(img.shape[:2]) > 2000:
+        img = cv2.resize(img, (1024, 1024), interpolation=cv2.INTER_AREA)
+
+    angle, rotated = correct_skew(img)
+    cv2.imwrite("debug_output/1_rotated.png", rotated)
+
+    gray = cv2.cvtColor(rotated, cv2.COLOR_BGR2GRAY)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(16, 16))
     enhanced = clahe.apply(gray)
+    cv2.imwrite("debug_output/2_enhanced.png", enhanced)
 
-    sharpened = cv2.filter2D(enhanced, -1, np.array([
-        [0, -1, 0],
-        [-1, 5, -1],
-        [0, -1, 0]
-    ]))
-
-    blurred = cv2.GaussianBlur(sharpened, (5, 5), 0)
+    denoised = cv2.medianBlur(enhanced, 5)
+    cv2.imwrite("debug_output/3_denoised.png", denoised)
 
     binary = cv2.adaptiveThreshold(
-        blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv2.THRESH_BINARY, blockSize=11, C=2
+        denoised, 255,
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY_INV,
+        blockSize=31, C=4
     )
+    cv2.imwrite("debug_output/4_binary.png", binary)
 
     kernel = np.ones((3, 3), np.uint8)
-    closed = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
+    cleaned = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
+    #cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_ERODE, kernel)
+    cv2.imwrite("debug_output/5_cleaned.png", cleaned)
 
-    os.makedirs("debug_output", exist_ok=True)
-    cv2.imwrite("debug_output/debug_preprocessed.png", closed)
+    return cleaned
 
-    return closed
 
-def draw_boxes_on_image(image_path, boxes, texts):
+def draw_boxes_on_image(image_path, boxes, texts, output_path="debug_output/debug_annotated.png"):
     image = cv2.imread(image_path)
     if image is None:
-        raise FileNotFoundError(f"Could not read image at {image_path}")
+        raise FileNotFoundError(f"[ERROR] Could not read image at {image_path}")
 
     for (box, text) in zip(boxes, texts):
         x1, y1, x2, y2 = box
         cv2.rectangle(image, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        cv2.putText(image, text.strip(), (x1, y1 - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255),
-                    1, cv2.LINE_AA)
+        cv2.putText(image, text.strip(), (x1, max(y1 - 10, 10)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 1, cv2.LINE_AA)
 
-    cv2.imwrite("debug_output/debug_annotated.png", image)
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    cv2.imwrite(output_path, image)
