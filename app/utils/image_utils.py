@@ -53,15 +53,16 @@ def preprocess_image(image_path: str) -> np.ndarray:
 
     binary = cv2.adaptiveThreshold(
         denoised, 255,
-        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv2.THRESH_BINARY_INV,
-        blockSize=31, C=4
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,  # Better for varying lighting
+        cv2.THRESH_BINARY_INV,           # Invert for OCR (text=white)
+        blockSize=41,                    # Larger window
+        C=7                              # More conservative thresholding
     )
+
     cv2.imwrite("debug_output/4_binary.png", binary)
 
-    kernel = np.ones((3, 3), np.uint8)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
     cleaned = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
-    #cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_ERODE, kernel)
     cv2.imwrite("debug_output/5_cleaned.png", cleaned)
 
     return cleaned

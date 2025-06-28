@@ -65,6 +65,7 @@ def detect_text_boxes(image, min_confidence=0.3, min_area=150):
 def extract_text(image: np.ndarray, boxes: List[List[int]], ocr_configs: Optional[List[str]] = None) -> List[str]:
     if ocr_configs is None:
         ocr_configs = [
+            "--psm 6 --oem 3 -l sin -c preserve_interword_spaces=1",
             "--psm 11 --oem 3 -l sin",
             "--psm 6  --oem 3 -l sin",
             "--psm 4  --oem 3 -l sin"
