@@ -1,0 +1,32 @@
+# Django stack
+Django>=4.0,<5.0
+djangorestframework
+django-cors-headers
+
+# Web server (was used in FastAPI, now not needed, so removed)
+# fastapi
+# uvicorn
+
+# Computer vision
+opencv-python==4.9.0.80
+
+# Image processing
+pillow
+numpy
+
+# OCR engine
+pytesseract
+craft-text-detector
+
+# NLP and translation
+transformers==4.11.3
+sentencepiece
+
+# Torch backend (CPU versions)
+torch==1.13.1
+torchvision==0.14.1
+torchaudio==0.13.1
+
+# Misc
+protobuf==3.20.3
+pandas
