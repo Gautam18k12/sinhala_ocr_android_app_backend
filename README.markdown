@@ -1,33 +1,56 @@
-# Sinhala OCR Backend
+# Sinhala OCR Backend 🎯
 
-🧠 A Django-based backend for the Sinhala OCR + Translation app, providing RESTful APIs for uploading images, extracting text using OCR, translating Sinhala text to English, and returning results with bounding boxes.
+A Django-based backend for Sinhala Optical Character Recognition (OCR) and translation, designed to process images of Sinhala text (e.g., stone inscriptions) and provide extracted text and translations via a RESTful API. The project is containerized using Docker for seamless deployment and integrates a custom machine learning pipeline for OCR.
 
 ---
 
-## 📁 Project Structure
+## 🚀 Features
+
+- 📸 Upload images for Sinhala text extraction.
+- 🧠 Custom OCR model for accurate text detection.
+- 🌍 Translation of extracted Sinhala text to English.
+- 📦 RESTful API built with Django REST Framework.
+- 🐳 Dockerized for easy setup and deployment.
+- 💾 Persistent storage for uploaded images and debug outputs.
+- 🔍 Debugging support with intermediate image outputs.
+
+---
+
+## 🧱 Tech Stack
+
+- **Python**: 3.10+
+- **Django**: 4.x
+- **Django REST Framework**: For API development
+- **SQLite**: Development database (switchable to PostgreSQL for production)
+- **Docker & Docker Compose**: For containerization
+- **OCR Pipeline**: Custom model (e.g., Tesseract or HuggingFace-based, cached in container)
+
+---
+
+## 📁 Folder Structure
 
 ```
 sinhala-ocr/
-├── app/                        # Main Django app
+├── app/                        # Core Django app
 │   ├── admin.py                # Admin panel configuration
 │   ├── models.py               # Database models
 │   ├── serializers.py          # API serializers
 │   ├── urls.py                 # API routing
 │   ├── views.py                # API views
-│   └── debug_output/           # Stores debug images with bounding boxes
+│   └── debug_output/           # Debug images with bounding boxes
 │
-├── media/                      # Stores uploaded and output images
+├── media/                      # Uploaded and output image storage
 │
 ├── ocr_backend/               # Django project configuration
 │   ├── settings.py            # Project settings
 │   ├── urls.py                # Project-level routing
 │   └── wsgi.py                # WSGI entry point
 │
-├── ocr_ml_pipeline/           # ML logic for OCR and translation
+├── ocr_ml_pipeline/           # OCR and translation logic
 │
-├── db.sqlite3                 # SQLite database
-├── docker-compose.yml         # Docker Compose configuration
+├── db.sqlite3                 # SQLite database (development)
 ├── Dockerfile                 # Docker image build instructions
+├── docker-compose.yml         # Docker Compose orchestration
 ├── entrypoint.sh              # Container startup script
 ├── manage.py                  # Django management script
 └── requirements.txt           # Python dependencies
@@ -35,34 +58,50 @@ sinhala-ocr/
 
 ---
 
-## 🚀 Features
-
-- ✅ OCR text extraction from uploaded images.
-- 🌍 Translation of Sinhala text to English.
-- 📦 REST API for image upload and response with bounding boxes.
-- 🐳 Dockerized for easy deployment.
-- 🔐 Secure CORS setup for Android frontend integration.
-
----
-
-## 🧪 API Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| POST | `/api/upload/` | Upload image for OCR & translation |
-| GET | `/api/results/<id>/` | Retrieve OCR & translation result |
-
----
-
-## ⚙️ Setup Instructions
+## 🐳 Getting Started with Docker
 
 ### Prerequisites
-
-- Python 3.9+ (for local development)
-- Docker & Docker Compose (for containerized deployment)
+- Docker and Docker Compose installed
 - Git
 
-### Local Setup
+### Setup Instructions
+
+1. **Clone the Repository**
+
+   ```bash
+   git clone https://github.com/Gautam18k12/sinhala-ocr.git
+   cd sinhala-ocr
+   ```
+
+2. **Build and Run Containers**
+
+   ```bash
+   docker-compose up --build
+   ```
+
+   This will:
+   - Build the Django backend container
+   - Mount code and HuggingFace cache volumes
+   - Apply migrations
+   - Start the server at `http://localhost:8000`
+
+3. **Run Migrations (if needed)**
+
+   ```bash
+   docker exec -it django_ocr_backend python manage.py migrate
+   ```
+
+4. **Stop Containers**
+
+   ```bash
+   docker-compose down
+   ```
+
+---
+
+## ⚙️ Local Setup (Non-Docker)
+
+For development without Docker:
 
 1. **Clone the Repository**
 
@@ -99,67 +138,37 @@ sinhala-ocr/
 
    The server will be available at `http://127.0.0.1:8000`.
 
-6. **Create .env File** (if applicable) Create a `.env` file in the project root with:
+6. **Optional: Environment Variables**
+
+   Create a `.env` file in the project root:
 
    ```
    DJANGO_SECRET_KEY=your_secret_key
    DEBUG=True
    ```
 
-### 🐳 Docker Setup (Recommended)
-
-1. **Build and Start Containers**
-
-   ```bash
-   docker-compose up --build
-   ```
-
-   This will:
-
-   - Build the Django backend container
-   - Apply migrations
-   - Start the app at `http://localhost:8000`
-
-2. **Stop Containers**
-
-   ```bash
-   docker-compose down
-   ```
-
 ---
 
-## 🧠 ML Pipeline
+## 📬 API Usage
 
-The OCR and translation logic is housed in the `ocr_ml_pipeline/` directory, which:
+### Endpoint: `POST /api/upload/`
 
-- Loads a pre-trained OCR model (e.g., Tesseract or custom model)
-- Extracts text and bounding boxes from images
-- Translates Sinhala text to English
-- Stores results in SQLite
+Upload an image for OCR and translation.
 
-To enhance the pipeline, you can:
-
-- Integrate advanced ML models
-- Add external translation APIs (e.g., Google Translate, MarianMT)
-
----
-
-## 📥 Example API Usage
-
-### Upload Image
+**Request:**
 
 ```bash
-curl -X POST -F "image=@sample.jpg" http://localhost:8000/api/upload/
+curl -X POST -F "image=@sample_image.jpg" http://localhost:8000/api/upload/
 ```
 
-### Response
+**Response:**
 
 ```json
 {
-  "ocr_text": "සිංහල පෙළ",
-  "translated_text": "Sinhala text",
+  "ocr_text": "සුභ දවසක් ඔබට!",
+  "translated_text": "Good day to you!",
   "bounding_boxes": [
-    {"text": "සිංහල", "x": 10, "y": 20, "w": 100, "h": 30}
+    {"text": "සුභ", "x": 10, "y": 20, "w": 100, "h": 30}
   ],
   "debug_images": {
     "east_output": "http://localhost:8000/media/debug_output/east_output.jpg",
@@ -168,19 +177,67 @@ curl -X POST -F "image=@sample.jpg" http://localhost:8000/api/upload/
 }
 ```
 
+### Endpoint: `GET /api/results/<id>/`
+
+Retrieve OCR and translation results by ID.
+
+**Request:**
+
+```bash
+curl http://localhost:8000/api/results/1/
+```
+
+**Response:** (Similar to above)
+
+---
+
+## 🔍 Debugging Tips
+
+- **Debug Outputs**: Intermediate images with bounding boxes are stored in `/debug_output/`.
+- **Uploaded Images**: Saved in `/media/`.
+- **Logs**: Check Docker container logs with:
+
+  ```bash
+  docker logs django_ocr_backend
+  ```
+
+- **Test API**: Run tests inside the container:
+
+  ```bash
+  docker exec -it django_ocr_backend python manage.py test
+  ```
+
+---
+
+## 🚚 Deployment Checklist
+
+- [ ] Set `DEBUG=False` in `ocr_backend/settings.py`
+- [ ] Replace SQLite with PostgreSQL or another production-grade database
+- [ ] Use Nginx + Gunicorn for production deployment
+- [ ] Configure persistent volumes for `/media/` and `/debug_output/`
+- [ ] Secure API with authentication (e.g., Token or OAuth)
+- [ ] Set up CORS for frontend integration (e.g., Android app)
+
 ---
 
 ## 📱 Android App Integration
 
 - The Android app sends images to `/api/upload/`.
-- Receives OCR text, translated text, and bounding boxes.
+- Receives JSON response with OCR text, translated text, and bounding boxes.
 - Displays results on the app's result screen.
+
+---
+
+## 🙌 Author
+
+Developed by [Gautam Kumar](https://github.com/Gautam18k12)  
+Repository: [https://github.com/Gautam18k12/sinhala-ocr](https://github.com/Gautam18k12/sinhala-ocr)
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE).
 
 ---
 
@@ -194,24 +251,17 @@ Contributions are welcome! To contribute:
 4. Push to the branch (`git push origin feature/YourFeature`)
 5. Open a Pull Request
 
-Interested in improving the ML pipeline, adding language support, or integrating cloud OCR? Feel free to submit PRs or open issues!
+Interested in enhancing the OCR pipeline, adding language support, or integrating cloud services? Submit PRs or open issues!
 
 ---
 
-## 📦 Delivery Checklist
+## 📦 Additional Resources
 
-- [x] Clean folder structure
+Want to extend the project? I can generate:
 
-- [x] Docker + API tested
+- **Dockerfile** or **entrypoint.sh** content
+- **Celery setup** for background OCR processing
+- **Cloud deployment guides** (e.g., AWS EC2, Railway)
+- **Frontend integration details** for the Android app
 
-- [x] Deployment commands documented
-
-- [x] Debug image previews available
-
-- [x] README includes setup and API usage instructions
-
-- [x] Example curl request provided
-
----
-
-## 
+Let me know your needs!
